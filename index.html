@@ -844,6 +844,7 @@ window.QUIZ_DATA = {
       body = `
         ${optHtml}
         <div class="actions">
+          ${pr.idx > 0 ? `<button class="btn" data-act="prev-question">上一题</button>` : ''}
           <button class="btn primary" data-act="submit-answer">确定</button>
         </div>
         <p class="tiny center" style="margin-top:10px">多选题，选完点「确定」</p>
@@ -856,6 +857,7 @@ window.QUIZ_DATA = {
         ${q.explain ? `<div class="explain"><div class="hd">解析</div>${esc(q.explain)}</div>` : ''}
         ${q.note ? `<div class="explain" style="border-left-color:var(--warn)"><div class="hd">⚠️ 这道题有争议</div>${esc(q.note)}</div>` : ''}
         <div class="actions">
+          ${pr.idx > 0 ? `<button class="btn" data-act="prev-question">上一题</button>` : ''}
           <button class="btn primary" data-act="next-question">${pr.idx >= n - 1 ? '完成本套' : '下一题'}</button>
         </div>
       `;
@@ -1451,6 +1453,15 @@ window.QUIZ_DATA = {
           practiceJudge(q);
           savePracticeProgress();
           render();
+          break;
+        }
+        case 'prev-question': {
+          if (!practice) break;
+          if (practice.idx > 0) {
+            practice.idx--;
+            savePracticeProgress();
+            render();
+          }
           break;
         }
         case 'next-question': {
