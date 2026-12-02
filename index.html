@@ -716,7 +716,7 @@ window.QUIZ_DATA = {
     return `
     <div class="topbar"><button class="btn small ghost" data-act="home">← 返回</button></div>
     <h1 style="font-size:24px">考试模拟</h1>
-    <div class="warn">从全部 ${ALL.length} 题中随机抽题，<b>选项顺序会打乱</b>；交卷后才给答案和解析。</div>
+    <div class="warn">从全部 ${ALL.length} 题中随机抽题，<b>选项顺序会打乱</b>；交卷后才给答案和解析。<br><b>建议留出整块时间一次做完</b>——中途退出或关闭页面，这次考试会作废，不会保存。</div>
     <div class="card">
       <label class="label">抽题数量（最多 ${maxQ}）</label>
       <input id="examCount" class="input" type="number" min="1" max="${maxQ}" value="${n}" inputmode="numeric">
