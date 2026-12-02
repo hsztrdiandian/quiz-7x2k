@@ -71,8 +71,8 @@ h2{font-size:18px;margin:0 0 10px}
 .explain{background:var(--card2);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:12px 14px;margin:14px 0 0;font-size:15px;line-height:1.7;white-space:pre-wrap}
 .explain .hd{font-size:12px;color:var(--dim);margin-bottom:4px}
 .actions{display:flex;gap:10px;margin-top:20px}
-.actions .btn{margin:0}
-.actions .btn.primary{flex:1}
+.actions .btn{margin:0;width:auto;flex:0 0 auto}
+.actions .btn.primary{flex:1 1 auto}
 .navdots{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;margin:0 -2px;scrollbar-width:thin}
 .navdots button{flex:0 0 auto;width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--dim);font:inherit;font-size:13px;cursor:pointer}
 .navdots button.done{border-color:var(--accent);color:var(--accent)}
@@ -620,7 +620,7 @@ window.QUIZ_DATA = {
       createdAt: now(),
       practice: {
         cursor: 0,
-        inProgress: null,
+        progress: {},
         stats: { singleRight: 0, singleWrong: 0, multiRight: 0, multiWrong: 0 },
         history: []
       },
@@ -639,7 +639,15 @@ window.QUIZ_DATA = {
     p.practice.stats = Object.assign({ singleRight: 0, singleWrong: 0, multiRight: 0, multiWrong: 0 }, p.practice.stats || {});
     p.practice.history = Array.isArray(p.practice.history) ? p.practice.history : [];
     p.practice.cursor = Number(p.practice.cursor) || 0;
-    if (!has(p.practice, 'inProgress')) p.practice.inProgress = null;
+    if (!p.practice.progress || typeof p.practice.progress !== 'object' || Array.isArray(p.practice.progress)) p.practice.progress = {};
+    // 兼容旧版：把单个 inProgress 迁移进 per-set progress
+    if (p.practice.inProgress && typeof p.practice.inProgress === 'object' && typeof p.practice.inProgress.setIndex === 'number') {
+      const old = p.practice.inProgress;
+      if (!p.practice.progress[old.setIndex]) {
+        p.practice.progress[old.setIndex] = { idx: old.idx, answers: old.answers, judged: old.judged };
+      }
+    }
+    delete p.practice.inProgress;
     p.exams = p.exams || {};
     p.exams.history = Array.isArray(p.exams.history) ? p.exams.history : [];
     p.wrongbook = (p.wrongbook && typeof p.wrongbook === 'object') ? p.wrongbook : {};
@@ -723,19 +731,13 @@ window.QUIZ_DATA = {
 
     const cursor = SETS.length ? (p.cursor % SETS.length) : 0;
     const curSet = SETS[cursor];
-    const ip = p.inProgress;
-    const ipSet = ip && SETS[ip.setIndex];
-    const ipTouched = !!ipSet && (((Number(ip.idx) || 0) > 0) || Object.keys(ip.judged || {}).length > 0);
-    let practSub, practLabel;
-    if (ipTouched && ip.setIndex === cursor) {
-      practLabel = '继续套卷练习';
-      practSub = `${ipSet.name} · 第 ${(Number(ip.idx) || 0) + 1} 题 / 共 ${ipSet.questions.length} 题`;
-    } else if (ipTouched) {
-      practLabel = '继续套卷练习';
-      practSub = `${ipSet.name} · 第 ${(Number(ip.idx) || 0) + 1} 题（上次没做完）`;
+    const curProg = p.progress ? p.progress[cursor] : null;
+    const curTouched = !!curSet && !!curProg && (((Number(curProg.idx) || 0) > 0) || Object.keys(curProg.judged || {}).length > 0);
+    let practSub;
+    if (curTouched) {
+      practSub = `${curSet.name} · 第 ${(Number(curProg.idx) || 0) + 1} 题 / 共 ${curSet.questions.length} 题`;
     } else {
-      practLabel = '开始套卷练习';
-      practSub = curSet ? `下一套：${curSet.name} · 共 ${curSet.questions.length} 题` : '题库为空';
+      practSub = curSet ? `共 ${SETS.length} 套 · 每套 ${curSet.questions.length} 题` : '题库为空';
     }
 
     const lastExam = user.exams.history[0];
@@ -788,12 +790,13 @@ window.QUIZ_DATA = {
   /* ================= 选套卷 ================= */
   function setSelectScreen() {
     const p = user.practice;
-    const ip = p.inProgress;
+    const prog = p.progress || {};
     const totalQ = SETS.length ? SETS[0].questions.length : 0;
     const items = SETS.map((set, i) => {
       let status = '未做';
       let cls = 'set-item';
-      if (ip && ip.setIndex === i) {
+      const ip = prog[i];
+      if (ip && (((Number(ip.idx) || 0) > 0) || Object.keys(ip.judged || {}).length > 0)) {
         status = '进行中 · 第 ' + ((Number(ip.idx) || 0) + 1) + ' 题';
         cls += ' doing';
       } else {
@@ -1088,11 +1091,13 @@ window.QUIZ_DATA = {
       judged: {},
       startedAt: now()
     };
-    if (resume && user.practice.inProgress && user.practice.inProgress.setIndex === setIndex) {
-      const ip = user.practice.inProgress;
-      pr.idx = clamp(Number(ip.idx) || 0, 0, set.questions.length - 1);
-      pr.answers = ip.answers || {};
-      pr.judged = ip.judged || {};
+    if (resume) {
+      const ip = user.practice.progress && user.practice.progress[setIndex];
+      if (ip) {
+        pr.idx = clamp(Number(ip.idx) || 0, 0, set.questions.length - 1);
+        pr.answers = ip.answers || {};
+        pr.judged = ip.judged || {};
+      }
     }
     practice = pr;
     screen = 'practice';
@@ -1101,8 +1106,8 @@ window.QUIZ_DATA = {
 
   function savePracticeProgress() {
     if (!practice || practice.mode !== 'set') return;
-    user.practice.inProgress = {
-      setIndex: practice.setIndex,
+    if (!user.practice.progress) user.practice.progress = {};
+    user.practice.progress[practice.setIndex] = {
       idx: practice.idx,
       answers: practice.answers,
       judged: practice.judged
@@ -1153,7 +1158,7 @@ window.QUIZ_DATA = {
       at: now()
     });
     if (user.practice.history.length > 100) user.practice.history = user.practice.history.slice(-100);
-    user.practice.inProgress = null;
+    if (user.practice.progress) delete user.practice.progress[pr.setIndex];
     user.practice.cursor = (pr.setIndex + 1) % SETS.length;
     saveDB();
     setResult = { setIndex: pr.setIndex, setName: pr.setName, sr, sw, mr, mw, wrongN: sw + mw };
@@ -1410,18 +1415,13 @@ window.QUIZ_DATA = {
         case 'start-set': {
           const si = Number(target.getAttribute('data-i'));
           if (!SETS[si]) break;
-          const ip = user.practice.inProgress;
-          startPractice(si, !!(ip && ip.setIndex === si));
+          const hasProg = !!(user.practice.progress && user.practice.progress[si]);
+          startPractice(si, hasProg);
           break;
         }
         case 'start-practice': {
           if (!SETS.length) { alert('题库是空的'); break; }
-          const ip = user.practice.inProgress;
-          if (ip && SETS[ip.setIndex]) {
-            startPractice(ip.setIndex, true);
-          } else {
-            startPractice(user.practice.cursor % SETS.length, false);
-          }
+          startPractice(user.practice.cursor % SETS.length, false);
           break;
         }
         case 'pick': {
