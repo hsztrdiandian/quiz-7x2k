@@ -559,7 +559,9 @@ window.QUIZ_DATA = {
       <p style="margin:0;font-size:15px">${esc(lastExam.label || '')} · <b>${lastExam.right} / ${lastExam.total}</b> 对 · 用时 ${fmtTime(lastExam.ms)}</p>
     </div>` : ''}
 
-    <button class="btn ghost" data-act="switch-user" style="margin-top:16px">切换使用者</button>
+    <p class="tiny center" style="margin-top:20px">答案由 AI 整理，难免有误；有疑问的题以教材和老师为准。</p>
+
+    <button class="btn ghost" data-act="switch-user" style="margin-top:6px">切换使用者</button>
     <button class="btn ghost" data-act="backup">存档管理（导出 / 导入）</button>
     `;
   }
@@ -633,6 +635,7 @@ window.QUIZ_DATA = {
         ${optHtml}
         <p class="verdict ${isRight ? 'ok' : 'no'}">${isRight ? '✅ 回答正确' : '❌ 回答错误'}</p>
         ${q.explain ? `<div class="explain"><div class="hd">解析</div>${esc(q.explain)}</div>` : ''}
+        ${q.note ? `<div class="explain" style="border-left-color:var(--warn)"><div class="hd">⚠️ 这道题有争议</div>${esc(q.note)}</div>` : ''}
         <div class="actions">
           <button class="btn primary" data-act="next-question">${pr.idx >= n - 1 ? '完成本套' : '下一题'}</button>
         </div>
@@ -784,6 +787,7 @@ window.QUIZ_DATA = {
         <p class="stem" style="font-size:15px;margin:6px 0 10px">${esc(it.stem)}</p>
         ${opts}
         ${it.explain ? `<div class="explain"><div class="hd">解析</div>${esc(it.explain)}</div>` : ''}
+        ${it.note ? `<div class="explain" style="border-left-color:var(--warn)"><div class="hd">⚠️ 这道题有争议</div>${esc(it.note)}</div>` : ''}
       </div>`;
     }).join('');
 
@@ -979,7 +983,8 @@ window.QUIZ_DATA = {
         img: q.img,
         options: pairs.map(p => p.text),
         answer: answer,
-        explain: q.explain
+        explain: q.explain,
+        note: q.note
       };
     });
     exam = {
@@ -1049,6 +1054,7 @@ window.QUIZ_DATA = {
         answer: it.answer,
         given: given,
         explain: it.explain,
+        note: it.note,
         ok: ok,
         empty: empty
       });
