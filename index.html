@@ -90,6 +90,8 @@ h2{font-size:18px;margin:0 0 10px}
 .set-item .set-name{font-weight:600;font-size:16px}
 .set-item .set-sub{font-size:13px;color:var(--dim);text-align:right;font-weight:400}
 .set-item.doing{border-color:var(--accent);background:rgba(77,159,255,.08)}
+.set-item.done{border-color:rgba(63,185,80,.55)}
+.set-item.done .set-name::after{content:" ✓";color:var(--ok)}
 .center{text-align:center}
 </style>
 </head>
@@ -1066,12 +1068,15 @@ window.QUIZ_DATA = {
       let status = '未做';
       let cls = 'set-item';
       const ip = prog[i];
-      if (ip && (((Number(ip.idx) || 0) > 0) || Object.keys(ip.judged || {}).length > 0)) {
+      const times = p.history.filter(x => x.setName === set.name).length;
+      const doing = !!ip && (((Number(ip.idx) || 0) > 0) || Object.keys(ip.judged || {}).length > 0);
+
+      if (doing) {
         status = '进行中 · 第 ' + ((Number(ip.idx) || 0) + 1) + ' 题';
         cls += ' doing';
-      } else {
-        const hist = p.history.filter(x => x.setName === set.name).slice(-1)[0];
-        if (hist) status = '已完成（' + hist.singleRight + ' 对单 / ' + hist.multiRight + ' 对多）';
+      } else if (times > 0) {
+        status = '已刷 ' + times + ' 次';
+        cls += ' done';
       }
       return `<button class="${cls}" data-act="start-set" data-i="${i}">
         <span class="set-name">${esc(set.name)}</span>
